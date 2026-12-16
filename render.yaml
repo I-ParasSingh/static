@@ -13,15 +13,9 @@ services:
         sync: false
       - key: ADMIN_EMAIL
         sync: false
-      - key: SMTP_HOST
+      - key: BREVO_API_KEY
         sync: false
-      - key: SMTP_PORT
-        sync: false
-      - key: SMTP_USER
-        sync: false
-      - key: SMTP_PASS
-        sync: false
-      - key: SMTP_FROM
+      - key: BREVO_SENDER_EMAIL
         sync: false
       - key: FRONTEND_ORIGIN
         value: https://i-parassingh.github.io
