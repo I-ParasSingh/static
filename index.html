@@ -474,6 +474,7 @@ body.sm-open{overflow:hidden}
 </div></footer>
 
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="sheet" id="sheet"></div></div>
+<script src="registration-config.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
@@ -693,15 +694,24 @@ fCl.innerHTML = CL.map(function(c){ return '<option value="' + c.id + '">' + c.n
 function fillEv(){ var c = byId(fCl.value) || CL[0]; fEv.innerHTML = c.events.map(function(e){ return '<option>' + esc(e.n) + '</option>'; }).join(''); }
 fCl.addEventListener('change', fillEv); fillEv();
 W.prefill = function(cid, ev){ fCl.value = cid; fillEv(); if(ev) fEv.value = ev; };
-$('#reg').addEventListener('submit', function(e){
-  e.preventDefault();
-  var n = $('#fName').value.trim(), col = $('#fCollege').value.trim(), m = $('#fMail').value.trim(), err = $('#fErr'), ok = $('#fOk');
-  ok.classList.remove('show');
-  if(!n || !col || !m){ err.textContent = 'Fill in your name, college and email to continue.'; return; }
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(m)){ err.textContent = 'Check your email address. It should look like name@college.edu.'; return; }
-  err.textContent = '';
-  ok.textContent = 'Thanks, ' + n + '. This prototype does not send registrations yet, so nothing was submitted. You chose ' + (byId(fCl.value) || CL[0]).name + ', ' + fEv.value + '.';
-  ok.classList.add('show');
+$('#reg').addEventListener('submit', async function(e){
+ e.preventDefault();
+ var form=e.currentTarget, err=$('#fErr'), ok=$('#fOk'), btn=form.querySelector('button[type="submit"]');
+ ok.classList.remove('show'); err.textContent='';
+ if(!form.reportValidity())return;
+ var api=window.SAMSKRITIKA_API;
+ if(!api){err.textContent='Registration service is not configured yet.';return;}
+ var data=Object.fromEntries(new FormData(form));
+ btn.disabled=true;
+ try{
+ var response=await fetch(api+'/api/registrations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ var result=await response.json();
+ if(!response.ok)throw new Error(result.error||'Registration failed.');
+ ok.textContent='Registration received. ID: '+result.id+(result.participantEmailSent?' — Confirmation email sent.':' — Confirmation email could not be sent. Your registration is saved.');
+ ok.classList.add('show');
+ form.reset();fillEv();
+ }catch(error){err.textContent=error.message||'Unable to submit. Please try again.';}
+ finally{btn.disabled=false;}
 });
 
 /* buttons inside clusters */
