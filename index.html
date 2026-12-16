@@ -707,7 +707,7 @@ $('#reg').addEventListener('submit', async function(e){
  var response=await fetch(api+'/api/registrations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
  var result=await response.json();
  if(!response.ok)throw new Error(result.error||'Registration failed.');
- ok.textContent='Registration received. ID: '+result.id+(result.participantEmailSent?' — Confirmation email sent.':' — Confirmation email could not be sent. Your registration is saved.');
+ ok.textContent='Registration successful! Thank you for registering for SAMSKRITIKA. Your registration details have been saved successfully. Our team will contact you regarding your event participation.';
  ok.classList.add('show');
  form.reset();fillEv();
  }catch(error){err.textContent=error.message||'Unable to submit. Please try again.';}
