@@ -4,14 +4,20 @@ import cors from 'cors';
 import helmet from 'helmet';
 import { rateLimit } from 'express-rate-limit';
 import { createClient } from '@supabase/supabase-js';
-import nodemailer from 'nodemailer';
 import { z } from 'zod';
 const env = process.env;
-for (const key of ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','ADMIN_EMAIL','SMTP_HOST','SMTP_USER','SMTP_PASS','SMTP_FROM']) {
+for (const key of ['SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY','ADMIN_EMAIL','BREVO_API_KEY','BREVO_SENDER_EMAIL']) {
  if (!env[key]) throw new Error('Missing configuration: '+key);
 }
 const db = createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}});
-const mail = nodemailer.createTransport({host:env.SMTP_HOST,port:Number(env.SMTP_PORT||587),secure:Number(env.SMTP_PORT)===465,requireTLS:Number(env.SMTP_PORT)!==465,auth:{user:env.SMTP_USER,pass:env.SMTP_PASS},connectionTimeout:10000,greetingTimeout:10000,socketTimeout:15000});
+const mail = { async sendMail({to,subject,text}) {
+ const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+ method:'POST', headers:{'api-key':env.BREVO_API_KEY,'Content-Type':'application/json',accept:'application/json'},
+ body:JSON.stringify({sender:{name:'SAMSKRITIKA',email:env.BREVO_SENDER_EMAIL},to:[{email:to}],subject,textContent:text}),
+ signal:AbortSignal.timeout(15000)
+ });
+ if(!response.ok) throw new Error('Email provider rejected request: '+response.status);
+ }};
 const app=express();
 app.set('trust proxy',1);
 app.use(helmet());
@@ -28,8 +34,8 @@ app.post('/api/registrations',rateLimit({windowMs:60000,limit:5,standardHeaders:
  if(error){if(error.code==='23505')return res.status(409).json({error:'This email is already registered for this event.'});return res.status(503).json({error:'Unable to save registration. Please try again.'});}
  const details=Object.entries(data).map(([k,v])=>k+': '+v).join('\n');
  const results=await Promise.allSettled([
- mail.sendMail({from:env.SMTP_FROM,to:env.ADMIN_EMAIL,subject:'SAMSKRITIKA: New registration',text:'Registration ID: '+row.id+'\n'+details}),
- mail.sendMail({from:env.SMTP_FROM,to:data.email,subject:'SAMSKRITIKA: Registration received',text:'Thank you, '+data.name+'. Your registration has been received. Your slot is not yet confirmed.\nRegistration ID: '+row.id+'\n'+details})
+ mail.sendMail({to:env.ADMIN_EMAIL,subject:'SAMSKRITIKA: New registration',text:'Registration ID: '+row.id+'\n'+details}),
+ mail.sendMail({to:data.email,subject:'SAMSKRITIKA: Registration received',text:'Thank you, '+data.name+'. Your registration has been received. Your slot is not yet confirmed.\nRegistration ID: '+row.id+'\n'+details})
  ]);
  const statuses={admin_email_status:results[0].status==='fulfilled'?'sent':'failed',participant_email_status:results[1].status==='fulfilled'?'sent':'failed'};
  const update=await db.from('registrations').update(statuses).eq('id',row.id);
